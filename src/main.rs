@@ -3,6 +3,7 @@ use std::io;
 use std::process;
 
 fn match_pattern(input_line: &str, pattern: &str) -> bool {
+    println!("Pattern is {pattern}");
     println!("Word is {input_line}");
     match pattern {
         "\\d" => {
