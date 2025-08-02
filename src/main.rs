@@ -4,10 +4,24 @@ use std::process;
 
 fn match_pattern(input_line: &str, pattern: &str) -> bool {
     if pattern.chars().count() == 1 {
+        println!("Literal match");
         return input_line.contains(pattern);
-    } else {
+    }
+    else if pattern == "\\d" {
+        println!("Digit match");
+        for char in input_line.chars() {
+            // Could have used ".is_numeric()" but better to implement myself
+            match char {
+                '0'..='9' => continue,
+                _ => return false,
+            }
+        }
+        return true
+    } 
+    else {
         panic!("Unhandled pattern: {}", pattern)
     }
+
 }
 
 // Usage: echo <input_text> | your_program.sh -E <pattern>
@@ -24,9 +38,10 @@ fn main() {
     let mut input_line = String::new();
 
     io::stdin().read_line(&mut input_line).unwrap();
+    let clean_input = input_line.trim();
 
     // Uncomment this block to pass the first stage
-    if match_pattern(&input_line, &pattern) {
+    if match_pattern(clean_input, &pattern) {
         process::exit(0)
     } else {
         process::exit(1)
