@@ -3,29 +3,25 @@ use std::io;
 use std::process;
 
 fn match_pattern(input_line: &str, pattern: &str) -> bool {
-    println!("Pattern is {pattern}");
-    println!("Word is {input_line}");
     match pattern {
         "\\d" => {
-            println!("Digit match");
             for char in input_line.chars() {
                 // Could have used ".is_numeric()" but better to implement myself
                 match char {
-                    '0'..='9' => continue,
-                    _ => return false,
+                    '0'..='9' => return true,
+                    _ => continue,
                 }
             }
-            return true;
+            return false;
         }
         "\\w" => {
-            println!("Alphanumeric match");
             for char in input_line.chars() {
                 match char {
-                    'a'..='z' | 'A'..='Z' | '0'..='9' | '_' => continue,
-                    _ => return false,
+                    'a'..='z' | 'A'..='Z' | '0'..='9' | '_' => return true,
+                    _ => continue,
                 }
             }
-            return true;
+            return false;
         }
         _ if pattern.chars().count() == 1 => {
             println!("Literal match");
