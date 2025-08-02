@@ -25,9 +25,13 @@ fn match_pattern(input_line: &str, pattern: &str) -> bool {
             return false;
         }
         _ if pattern.starts_with('[') && pattern.ends_with(']') => {
-            let positive_chars: HashSet<_> = pattern[1..pattern.len() - 1].chars().collect();
+            let is_negative = pattern.starts_with("[^");
+            let chars_starting_index = if is_negative { 2 } else { 1 };
+            let listed_chars: HashSet<_> = pattern[chars_starting_index..pattern.len() - 1]
+                .chars()
+                .collect();
             for char in input_line.chars() {
-                if positive_chars.contains(&char) {
+                if listed_chars.contains(&char) != is_negative {
                     return true;
                 }
             }
