@@ -1,3 +1,4 @@
+use std::collections::HashSet;
 use std::env;
 use std::io;
 use std::process;
@@ -19,6 +20,15 @@ fn match_pattern(input_line: &str, pattern: &str) -> bool {
                 match char {
                     'a'..='z' | 'A'..='Z' | '0'..='9' | '_' => return true,
                     _ => continue,
+                }
+            }
+            return false;
+        }
+        _ if pattern.starts_with('[') && pattern.ends_with(']') => {
+            let positive_chars: HashSet<_> = pattern[1..pattern.len() - 1].chars().collect();
+            for char in input_line.chars() {
+                if positive_chars.contains(&char) {
+                    return true;
                 }
             }
             return false;
