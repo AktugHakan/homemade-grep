@@ -27,6 +27,7 @@ impl RegExPattern {
 }
 
 fn parse_pattern(pattern_text: &str) -> Vec<RegExPattern> {
+    println!("Given pattern is {pattern_text}");
     let mut patterns = Vec::new();
     let mut pattern_iterator = pattern_text.chars();
     while let Some(char) = &pattern_iterator.next() {
@@ -38,6 +39,7 @@ fn parse_pattern(pattern_text: &str) -> Vec<RegExPattern> {
                 match match_class_type {
                     'd' => RegExPattern::Digit,
                     'w' => RegExPattern::Alphanumeric,
+                    '\\' => RegExPattern::Literal('\\'),
                     _ => panic!("Invalid regex: Unknown pattern class \\{match_class_type}"),
                 }
             }
@@ -76,6 +78,12 @@ fn parse_pattern(pattern_text: &str) -> Vec<RegExPattern> {
             _ => RegExPattern::Literal(*char),
         };
 
+        match &pattern {
+            RegExPattern::Literal(a) => println!("Literal {a}"),
+            RegExPattern::Digit => println!("Digit"),
+            RegExPattern::Alphanumeric => println!("Alphanumeric"),
+            RegExPattern::CharList { chars, positive } => println!("CharList"),
+        }
         patterns.push(pattern);
     }
     return patterns;
