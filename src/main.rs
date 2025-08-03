@@ -3,46 +3,106 @@ use std::env;
 use std::io;
 use std::process;
 
-fn match_pattern(input_line: &str, pattern: &str) -> bool {
-    match pattern {
-        "\\d" => {
-            for char in input_line.chars() {
-                // Could have used ".is_numeric()" but better to implement myself
-                match char {
-                    '0'..='9' => return true,
-                    _ => continue,
-                }
+enum RegExPattern {
+    Literal(char),
+    Digit,
+    Alphanumeric,
+    CharList {
+        chars: HashSet<char>,
+        positive: bool,
+    },
+}
+
+impl RegExPattern {
+    fn check(&self, test_char: &char) -> bool {
+        match self {
+            RegExPattern::Literal(c) => test_char == c,
+            RegExPattern::Digit => matches!(test_char, '0'..='9'),
+            RegExPattern::Alphanumeric => {
+                matches!(test_char, '0'..='9' | 'a'..='z' | 'A'..='Z' | '_')
             }
-            return false;
+            RegExPattern::CharList { chars, positive } => chars.contains(test_char) == *positive,
         }
-        "\\w" => {
-            for char in input_line.chars() {
-                match char {
-                    'a'..='z' | 'A'..='Z' | '0'..='9' | '_' => return true,
-                    _ => continue,
-                }
-            }
-            return false;
-        }
-        _ if pattern.starts_with('[') && pattern.ends_with(']') => {
-            let is_negative = pattern.starts_with("[^");
-            let chars_starting_index = if is_negative { 2 } else { 1 };
-            let listed_chars: HashSet<_> = pattern[chars_starting_index..pattern.len() - 1]
-                .chars()
-                .collect();
-            for char in input_line.chars() {
-                if listed_chars.contains(&char) != is_negative {
-                    return true;
-                }
-            }
-            return false;
-        }
-        _ if pattern.chars().count() == 1 => {
-            println!("Literal match");
-            return input_line.contains(pattern);
-        }
-        _ => panic!("Unhandled pattern: {}", pattern),
     }
+}
+
+fn parse_pattern(pattern_text: &str) -> Vec<RegExPattern> {
+    let mut patterns = Vec::new();
+    let mut pattern_iterator = pattern_text.chars();
+    while let Some(char) = &pattern_iterator.next() {
+        let pattern: RegExPattern = match char {
+            '\\' => {
+                let match_class_type = &pattern_iterator
+                    .next()
+                    .expect("Invalid regex: Usage of \\ without pattern class.");
+                match match_class_type {
+                    'd' => RegExPattern::Digit,
+                    'w' => RegExPattern::Alphanumeric,
+                    _ => panic!("Invalid regex: Unknown pattern class \\{match_class_type}"),
+                }
+            }
+            '[' => {
+                let mut char_list = HashSet::new();
+                let negation_or_char = &pattern_iterator
+                    .next()
+                    .expect("Invalid regex: Unclosed '['");
+                let positive_list: bool;
+                if *negation_or_char != '^' {
+                    positive_list = true;
+                    char_list.insert(*negation_or_char);
+                } else {
+                    positive_list = false;
+                }
+
+                let mut closing_brackets = false;
+                while let Some(char) = &pattern_iterator.next() {
+                    if *char == ']' {
+                        closing_brackets = true;
+                        break;
+                    } else {
+                        char_list.insert(*char);
+                    }
+                }
+
+                if !closing_brackets {
+                    panic!("Invalid regex: Unclosed '['")
+                }
+
+                RegExPattern::CharList {
+                    chars: char_list,
+                    positive: positive_list,
+                }
+            }
+            _ => RegExPattern::Literal(*char),
+        };
+
+        patterns.push(pattern);
+    }
+    return patterns;
+}
+
+fn match_pattern(input_line: &str, pattern: &str) -> bool {
+    let patterns = parse_pattern(pattern);
+    let mut input_iter = input_line.chars();
+    let mut patterns_iter = patterns.iter();
+    while let Some(input_char) = &input_iter.next() {
+        if let Some(pattern) = patterns_iter.next() {
+            if pattern.check(input_char) {
+                continue;
+            } else {
+                patterns_iter = patterns.iter();
+                let first_pattern = patterns_iter.next().unwrap();
+                if first_pattern.check(input_char) {
+                    continue;
+                } else {
+                    patterns_iter = patterns.iter();
+                }
+            }
+        } else {
+            return true;
+        }
+    }
+    return patterns_iter.next().is_none();
 }
 // if pattern.chars().count() == 1 {
 //     println!("Literal match");
