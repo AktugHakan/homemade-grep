@@ -11,17 +11,60 @@ enum RegExPattern {
         chars: HashSet<char>,
         positive: bool,
     },
+    StartsWith(String),
+}
+
+enum RegExResult {
+    Ok,
+    Fail,
+    ImmediateFail,
+}
+
+struct RegExState<'a> {
+    text: &'a str,
+    current_chr_index: usize,
 }
 
 impl RegExPattern {
-    fn check(&self, test_char: &char) -> bool {
+    fn check(&self, test_char: &char, state: &RegExState) -> RegExResult {
+        use RegExPattern::*;
+        use RegExResult::*;
         match self {
-            RegExPattern::Literal(c) => test_char == c,
-            RegExPattern::Digit => matches!(test_char, '0'..='9'),
-            RegExPattern::Alphanumeric => {
-                matches!(test_char, '0'..='9' | 'a'..='z' | 'A'..='Z' | '_')
+            Literal(c) => {
+                if test_char == c {
+                    Ok
+                } else {
+                    Fail
+                }
             }
-            RegExPattern::CharList { chars, positive } => chars.contains(test_char) == *positive,
+            Digit => {
+                if matches!(test_char, '0'..='9') {
+                    Ok
+                } else {
+                    Fail
+                }
+            }
+            Alphanumeric => {
+                if matches!(test_char, '0'..='9' | 'a'..='z' | 'A'..='Z' | '_') {
+                    Ok
+                } else {
+                    Fail
+                }
+            }
+            CharList { chars, positive } => {
+                if chars.contains(test_char) == *positive {
+                    Ok
+                } else {
+                    Fail
+                }
+            }
+            StartsWith(string) => {
+                if state.text.starts_with(string) {
+                    Ok
+                } else {
+                    ImmediateFail
+                }
+            }
         }
     }
 }
@@ -75,8 +118,13 @@ fn parse_pattern(pattern_text: &str) -> Vec<RegExPattern> {
                     positive: positive_list,
                 }
             }
+            '^' => RegExPattern::StartsWith(pattern_text[1..].to_string()),
             _ => RegExPattern::Literal(*char),
         };
+        if let RegExPattern::StartsWith(_) = &pattern {
+            patterns.push(pattern);
+            return patterns;
+        }
         patterns.push(pattern);
     }
     return patterns;
@@ -84,16 +132,38 @@ fn parse_pattern(pattern_text: &str) -> Vec<RegExPattern> {
 
 fn match_pattern(input_line: &str, pattern: &str) -> bool {
     let patterns = parse_pattern(pattern);
-    // TODO: Check if patterns empty
+    if patterns.is_empty() {
+        return true;
+    }
+
     let mut pattern_index: usize = 0;
-    for chr in input_line.chars() {
-        if patterns[pattern_index].check(&chr) {
-            pattern_index += 1;
-            if pattern_index >= patterns.len() {
-                return true;
+    let mut state = RegExState {
+        text: input_line,
+        current_chr_index: 0,
+    };
+    let input_line: Vec<char> = input_line.chars().collect();
+
+    for (i, chr) in input_line.iter().enumerate() {
+        state.current_chr_index = i;
+        match patterns[pattern_index].check(chr, &state) {
+            RegExResult::Ok => {
+                pattern_index += 1;
+                if pattern_index >= patterns.len() {
+                    return true;
+                }
             }
-        } else {
-            pattern_index = if patterns[0].check(&chr) { 1 } else { 0 }
+            RegExResult::Fail => {
+                pattern_index = match patterns[0].check(&chr, &state) {
+                    RegExResult::Ok => 1,
+                    RegExResult::Fail => 0,
+                    RegExResult::ImmediateFail => {
+                        return false;
+                    }
+                }
+            }
+            RegExResult::ImmediateFail => {
+                return false;
+            }
         }
     }
     false
