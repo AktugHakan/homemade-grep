@@ -82,6 +82,12 @@ fn parse_pattern(pattern_text: &str) -> Vec<RegExPattern> {
     println!("Given pattern is {pattern_text}");
     let mut patterns = Vec::new();
     let mut pattern_iterator = pattern_text.chars();
+    if pattern_text.chars().last().unwrap() == '$' {
+        patterns.push(RegExPattern::EndsWith(
+            pattern_text[..pattern_text.len() - 1].chars().collect(),
+        ));
+        return patterns;
+    }
     while let Some(char) = &pattern_iterator.next() {
         let pattern: RegExPattern = match char {
             '\\' => {
