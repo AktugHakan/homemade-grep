@@ -415,7 +415,13 @@ impl RegexAST {
                         for c in '0'..='9' {
                             chars.insert(c);
                         }
-                        (Box::new(Self::CharClass { chars, positive: true }), 2)
+                        (
+                            Box::new(Self::CharClass {
+                                chars,
+                                positive: true,
+                            }),
+                            2,
+                        )
                     }
                     'D' => {
                         // \D = non-digits [^0-9]
@@ -423,7 +429,13 @@ impl RegexAST {
                         for c in '0'..='9' {
                             chars.insert(c);
                         }
-                        (Box::new(Self::CharClass { chars, positive: false }), 2)
+                        (
+                            Box::new(Self::CharClass {
+                                chars,
+                                positive: false,
+                            }),
+                            2,
+                        )
                     }
                     'w' => {
                         // \w = word characters [a-zA-Z0-9_]
@@ -438,7 +450,13 @@ impl RegexAST {
                             chars.insert(c);
                         }
                         chars.insert('_');
-                        (Box::new(Self::CharClass { chars, positive: true }), 2)
+                        (
+                            Box::new(Self::CharClass {
+                                chars,
+                                positive: true,
+                            }),
+                            2,
+                        )
                     }
                     'W' => {
                         // \W = non-word characters [^a-zA-Z0-9_]
@@ -453,7 +471,13 @@ impl RegexAST {
                             chars.insert(c);
                         }
                         chars.insert('_');
-                        (Box::new(Self::CharClass { chars, positive: false }), 2)
+                        (
+                            Box::new(Self::CharClass {
+                                chars,
+                                positive: false,
+                            }),
+                            2,
+                        )
                     }
                     's' => {
                         // \s = whitespace [ \t\n\r\f\v]
@@ -464,7 +488,13 @@ impl RegexAST {
                         chars.insert('\r');
                         chars.insert('\x0C'); // form feed
                         chars.insert('\x0B'); // vertical tab
-                        (Box::new(Self::CharClass { chars, positive: true }), 2)
+                        (
+                            Box::new(Self::CharClass {
+                                chars,
+                                positive: true,
+                            }),
+                            2,
+                        )
                     }
                     'S' => {
                         // \S = non-whitespace [^ \t\n\r\f\v]
@@ -475,14 +505,19 @@ impl RegexAST {
                         chars.insert('\r');
                         chars.insert('\x0C'); // form feed
                         chars.insert('\x0B'); // vertical tab
-                        (Box::new(Self::CharClass { chars, positive: false }), 2)
+                        (
+                            Box::new(Self::CharClass {
+                                chars,
+                                positive: false,
+                            }),
+                            2,
+                        )
                     }
                     // Escaped special characters
-                    c @ ('\\' | '.' | '*' | '+' | '?' | '|' | '(' | ')' | '[' | ']' | '{' | '}' | '^' | '$') => {
-                        (Box::new(Self::Literal(c)), 2)
-                    }
+                    c @ ('\\' | '.' | '*' | '+' | '?' | '|' | '(' | ')' | '[' | ']' | '{' | '}'
+                    | '^' | '$') => (Box::new(Self::Literal(c)), 2),
                     // Any other character after backslash is treated literally
-                    c => (Box::new(Self::Literal(c)), 2)
+                    c => (Box::new(Self::Literal(c)), 2),
                 }
             }
             '(' => {
