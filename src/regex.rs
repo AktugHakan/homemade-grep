@@ -21,6 +21,8 @@ pub enum RegexAST {
     }, // [abc], [^abc]
     Literal(char),                             // a, b, c, ...
     Group(Box<RegexAST>),                      // ( ... )
+    StartAnchor,                               // ^
+    EndAnchor,                                 // $
     Empty,
 }
 
@@ -49,6 +51,22 @@ impl RegexAST {
             RegexAST::Empty => {
                 let mut result = HashSet::new();
                 result.insert(pos);
+                result
+            }
+
+            RegexAST::StartAnchor => {
+                let mut result = HashSet::new();
+                if pos == 0 {
+                    result.insert(pos);
+                }
+                result
+            }
+
+            RegexAST::EndAnchor => {
+                let mut result = HashSet::new();
+                if pos == chars.len() {
+                    result.insert(pos);
+                }
                 result
             }
 
@@ -279,6 +297,12 @@ impl RegexAST {
             RegexAST::Dot => {
                 println!("{}{}{}", prefix, connector, "DOT (.)");
             }
+            RegexAST::StartAnchor => {
+                println!("{}{}{}", prefix, connector, "START_ANCHOR (^)");
+            }
+            RegexAST::EndAnchor => {
+                println!("{}{}{}", prefix, connector, "END_ANCHOR ($)");
+            }
             RegexAST::Empty => {
                 println!("{}{}{}", prefix, connector, "EMPTY");
             }
@@ -369,13 +393,98 @@ impl RegexAST {
         (node, cursor)
     }
 
-    /// Atoms = literals, groups, char classes, dot
+    /// Atoms = literals, groups, char classes, dot, anchors
     fn parse_atom(regex: &[char]) -> (Box<Self>, usize) {
         if regex.is_empty() {
             panic!("Unexpected empty atom");
         }
 
         match regex[0] {
+            '^' => (Box::new(Self::StartAnchor), 1),
+            '$' => (Box::new(Self::EndAnchor), 1),
+            '\\' => {
+                // Handle backslash escapes
+                if regex.len() < 2 {
+                    panic!("Incomplete escape sequence");
+                }
+                match regex[1] {
+                    // Known character classes
+                    'd' => {
+                        // \d = digits [0-9]
+                        let mut chars = HashSet::new();
+                        for c in '0'..='9' {
+                            chars.insert(c);
+                        }
+                        (Box::new(Self::CharClass { chars, positive: true }), 2)
+                    }
+                    'D' => {
+                        // \D = non-digits [^0-9]
+                        let mut chars = HashSet::new();
+                        for c in '0'..='9' {
+                            chars.insert(c);
+                        }
+                        (Box::new(Self::CharClass { chars, positive: false }), 2)
+                    }
+                    'w' => {
+                        // \w = word characters [a-zA-Z0-9_]
+                        let mut chars = HashSet::new();
+                        for c in 'a'..='z' {
+                            chars.insert(c);
+                        }
+                        for c in 'A'..='Z' {
+                            chars.insert(c);
+                        }
+                        for c in '0'..='9' {
+                            chars.insert(c);
+                        }
+                        chars.insert('_');
+                        (Box::new(Self::CharClass { chars, positive: true }), 2)
+                    }
+                    'W' => {
+                        // \W = non-word characters [^a-zA-Z0-9_]
+                        let mut chars = HashSet::new();
+                        for c in 'a'..='z' {
+                            chars.insert(c);
+                        }
+                        for c in 'A'..='Z' {
+                            chars.insert(c);
+                        }
+                        for c in '0'..='9' {
+                            chars.insert(c);
+                        }
+                        chars.insert('_');
+                        (Box::new(Self::CharClass { chars, positive: false }), 2)
+                    }
+                    's' => {
+                        // \s = whitespace [ \t\n\r\f\v]
+                        let mut chars = HashSet::new();
+                        chars.insert(' ');
+                        chars.insert('\t');
+                        chars.insert('\n');
+                        chars.insert('\r');
+                        chars.insert('\x0C'); // form feed
+                        chars.insert('\x0B'); // vertical tab
+                        (Box::new(Self::CharClass { chars, positive: true }), 2)
+                    }
+                    'S' => {
+                        // \S = non-whitespace [^ \t\n\r\f\v]
+                        let mut chars = HashSet::new();
+                        chars.insert(' ');
+                        chars.insert('\t');
+                        chars.insert('\n');
+                        chars.insert('\r');
+                        chars.insert('\x0C'); // form feed
+                        chars.insert('\x0B'); // vertical tab
+                        (Box::new(Self::CharClass { chars, positive: false }), 2)
+                    }
+                    // Escaped special characters
+                    c @ ('\\' | '.' | '*' | '+' | '?' | '|' | '(' | ')' | '[' | ']' | '{' | '}' | '^' | '$') => {
+                        (Box::new(Self::Literal(c)), 2)
+                    }
+                    // Any other character after backslash is treated literally
+                    c => (Box::new(Self::Literal(c)), 2)
+                }
+            }
             '(' => {
                 // find matching ')'
                 let mut depth = 1;
