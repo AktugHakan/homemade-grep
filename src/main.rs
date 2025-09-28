@@ -3,6 +3,7 @@ use std::env;
 use std::io;
 use std::process;
 
+mod regex;
 enum RegExPattern {
     Literal(char),
     Digit,
@@ -149,46 +150,15 @@ fn parse_pattern(pattern_text: &str) -> Vec<RegExPattern> {
 }
 
 fn match_pattern(input_line: &str, pattern: &str) -> bool {
-    let patterns = parse_pattern(pattern);
-    let mut pattern_index = 0usize;
-    // Empty RegEx matches everything ???
-    if patterns.is_empty() {
-        return true;
-    }
+    let parser = regex::RegexAST::from(pattern);
+    println!("Parsed regex tree:");
+    parser.pretty_print();
+    println!("\nTesting string: '{}'", input_line);
 
-    let input_line: Vec<char> = input_line.chars().collect();
-    let mut state = RegExState {
-        text: &input_line,
-        cursor: 0,
-    };
+    let result = parser.find_match(input_line);
+    println!("Match result: {}", result);
 
-    while state.cursor < input_line.len() {
-        match patterns[pattern_index].check(&state) {
-            RegExResult::Match => {
-                pattern_index += 1;
-                state.cursor += 1;
-            }
-            RegExResult::MetaMatch => {
-                pattern_index += 1;
-            }
-            RegExResult::Fail => {
-                // If pattern does not match, reset the pattern and try again with the same char.
-                // If it still does not match, move on with next char
-                if pattern_index == 0 {
-                    state.cursor += 1;
-                }
-                pattern_index = 0;
-            }
-            RegExResult::ImmediateFail => {
-                return false;
-            }
-        }
-        if pattern_index >= patterns.len() {
-            return true;
-        }
-    }
-
-    false
+    result
 }
 
 // Usage: echo <input_text> | your_program.sh -E <pattern>
